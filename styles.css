@@ -87,6 +87,42 @@ body {
   margin-bottom: 10px;
 }
 
+.leaderboard {
+  margin-bottom: 10px;
+  border: 1px solid var(--grid);
+  border-radius: 6px;
+  padding: 10px;
+}
+
+.leaderboard h2 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+#leaderboardList {
+  margin: 0 0 8px 20px;
+  padding: 0;
+}
+
+#leaderboardList li {
+  padding: 2px 0;
+}
+
+.initials-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.initials-entry input {
+  width: 64px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: inherit;
+}
+
 .dpad {
   flex-direction: column;
   align-items: center;
@@ -111,4 +147,8 @@ button:active {
   margin: 0;
   color: var(--muted);
   font-size: 0.9rem;
+}
+
+.hidden {
+  display: none;
 }

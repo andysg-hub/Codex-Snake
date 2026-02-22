@@ -23,6 +23,16 @@
         <button id="restartBtn" type="button">Restart</button>
       </section>
 
+      <section class="leaderboard" aria-label="High scores">
+        <h2>High Scores</h2>
+        <ol id="leaderboardList"></ol>
+        <div id="initialsPrompt" class="initials-entry hidden" aria-live="polite">
+          <label for="initialsInput">Enter Initials</label>
+          <input id="initialsInput" maxlength="3" autocomplete="off" />
+          <button id="submitInitialsBtn" type="button">Submit</button>
+        </div>
+      </section>
+
       <section class="dpad" aria-label="Direction controls">
         <button data-dir="up" aria-label="Move up" type="button">↑</button>
         <div class="dpad-mid">

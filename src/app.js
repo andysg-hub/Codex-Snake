@@ -6,15 +6,22 @@ import {
 } from "./gameLogic.js";
 
 const TICK_MS = 130;
+const LEADERBOARD_KEY = "snake_leaderboard_v1";
+const LEADERBOARD_MAX = 10;
 const boardEl = document.querySelector("#board");
 const scoreEl = document.querySelector("#score");
 const statusEl = document.querySelector("#status");
 const pauseBtn = document.querySelector("#pauseBtn");
 const restartBtn = document.querySelector("#restartBtn");
+const leaderboardListEl = document.querySelector("#leaderboardList");
+const initialsPromptEl = document.querySelector("#initialsPrompt");
+const initialsInputEl = document.querySelector("#initialsInput");
+const submitInitialsBtn = document.querySelector("#submitInitialsBtn");
 
 let state = createInitialState();
 let requestedDirection = state.direction;
 let audioCtx;
+let pendingScore = null;
 
 function getAudioContext() {
   if (!audioCtx) {
@@ -84,6 +91,106 @@ function playGameOverTune() {
   });
 }
 
+function sanitizeInitials(value) {
+  return value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3);
+}
+
+function sortLeaderboard(entries) {
+  return entries
+    .slice()
+    .sort((a, b) => b.score - a.score || a.ts - b.ts);
+}
+
+function loadLeaderboard() {
+  try {
+    const raw = localStorage.getItem(LEADERBOARD_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+
+    const cleaned = parsed
+      .filter((entry) => entry && typeof entry === "object")
+      .map((entry) => ({
+        initials: sanitizeInitials(String(entry.initials || "")),
+        score: Number(entry.score),
+        ts: Number(entry.ts),
+      }))
+      .filter((entry) =>
+        entry.initials.length === 3 &&
+        Number.isFinite(entry.score) &&
+        Number.isFinite(entry.ts)
+      );
+
+    return sortLeaderboard(cleaned).slice(0, LEADERBOARD_MAX);
+  } catch {
+    return [];
+  }
+}
+
+function saveLeaderboard(entries) {
+  try {
+    localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(entries));
+  } catch {
+    // Ignore storage write failures.
+  }
+}
+
+function qualifies(score, entries) {
+  if (entries.length < LEADERBOARD_MAX) return true;
+  const last = entries[entries.length - 1];
+  if (score > last.score) return true;
+  if (score < last.score) return false;
+  return Date.now() < last.ts;
+}
+
+function renderLeaderboard(entries) {
+  if (!entries.length) {
+    leaderboardListEl.innerHTML = "<li>---</li>";
+    return;
+  }
+
+  leaderboardListEl.innerHTML = entries
+    .map(
+      (entry, index) =>
+        `<li>${index + 1}. ${entry.initials} - ${entry.score}</li>`
+    )
+    .join("");
+}
+
+function hideInitialsPrompt() {
+  pendingScore = null;
+  initialsPromptEl.classList.add("hidden");
+  initialsInputEl.value = "";
+  submitInitialsBtn.disabled = true;
+}
+
+function submitInitials(leaderboardEntries) {
+  if (pendingScore === null) return leaderboardEntries;
+  const initials = sanitizeInitials(initialsInputEl.value);
+  if (initials.length !== 3) return leaderboardEntries;
+
+  const next = sortLeaderboard([
+    ...leaderboardEntries,
+    { initials, score: pendingScore, ts: Date.now() },
+  ]).slice(0, LEADERBOARD_MAX);
+
+  saveLeaderboard(next);
+  renderLeaderboard(next);
+  hideInitialsPrompt();
+  return next;
+}
+
+function showInitialsPrompt(score, leaderboardEntries) {
+  if (!qualifies(score, leaderboardEntries)) return;
+  pendingScore = score;
+  initialsPromptEl.classList.remove("hidden");
+  initialsInputEl.value = "";
+  submitInitialsBtn.disabled = true;
+  initialsInputEl.focus();
+}
+
+let leaderboard = loadLeaderboard();
+
 const directionByKey = {
   ArrowUp: DIRECTIONS.up,
   ArrowDown: DIRECTIONS.down,
@@ -138,6 +245,7 @@ function render() {
 }
 
 function restart() {
+  hideInitialsPrompt();
   state = createInitialState();
   requestedDirection = state.direction;
   render();
@@ -152,6 +260,7 @@ function tick() {
   }
   if (!prevState.gameOver && state.gameOver) {
     playGameOverTune();
+    showInitialsPrompt(state.score, leaderboard);
   }
   render();
 }
@@ -188,6 +297,21 @@ pauseBtn.addEventListener("click", () => {
 });
 
 restartBtn.addEventListener("click", restart);
+submitInitialsBtn.addEventListener("click", () => {
+  leaderboard = submitInitials(leaderboard);
+});
+initialsInputEl.addEventListener("input", () => {
+  const clean = sanitizeInitials(initialsInputEl.value);
+  initialsInputEl.value = clean;
+  submitInitialsBtn.disabled = clean.length !== 3;
+});
+initialsInputEl.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    leaderboard = submitInitials(leaderboard);
+  }
+});
 
+renderLeaderboard(leaderboard);
+hideInitialsPrompt();
 render();
 setInterval(tick, TICK_MS);

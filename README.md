@@ -13,6 +13,7 @@ A minimal implementation of the classic Snake game using plain HTML, CSS, and Ja
 - Pause/Resume support
 - Keyboard controls + on-screen controls for touch/mobile
 - Retro Web Audio SFX (eat beep + game-over 8-bit jingle)
+- Persistent Top 10 leaderboard in localStorage (`snake_leaderboard_v1`)
 
 ## Project Structure
 
@@ -66,6 +67,20 @@ http://localhost:8080
 - Sound Effects
   - Eating food plays a short upward beep.
   - Game over plays a short descending 8-bit jingle (659Hz, 523Hz, 440Hz, 349Hz).
+- Leaderboard Qualification
+  - When leaderboard has fewer than 10 entries, game over opens initials prompt.
+  - With 10 entries, a lower score does not open initials prompt.
+  - With 10 entries, a higher score opens initials prompt.
+- Input Validation
+  - Initials are forced uppercase.
+  - Non A-Z characters are removed.
+  - Submit stays disabled until exactly 3 letters.
+- Persistence
+  - Saved high scores remain after browser refresh.
+- Top 10 Trimming
+  - After many submissions, only 10 entries remain.
+- Tie Ordering
+  - Equal scores are ordered by earlier timestamp first.
 
 ## Notes
 
