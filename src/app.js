@@ -151,8 +151,8 @@ function renderLeaderboard(entries) {
 
   leaderboardListEl.innerHTML = entries
     .map(
-      (entry, index) =>
-        `<li>${index + 1}. ${entry.initials} - ${entry.score}</li>`
+      (entry) =>
+        `<li>${entry.initials} - ${entry.score}</li>`
     )
     .join("");
 }
