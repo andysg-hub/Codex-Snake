@@ -1,4 +1,4 @@
-wwaassa# Classic Snake
+# Classic Snake
 
 A minimal implementation of the classic Snake game using plain HTML, CSS, and JavaScript.
 
@@ -12,6 +12,7 @@ A minimal implementation of the classic Snake game using plain HTML, CSS, and Ja
 - Restart support
 - Pause/Resume support
 - Keyboard controls + on-screen controls for touch/mobile
+- Retro Web Audio SFX (eat beep + game-over 8-bit jingle)
 
 ## Project Structure
 
@@ -62,6 +63,9 @@ http://localhost:8080
   - Eating food increases snake length by 1.
   - Score increments by 1 per food.
   - New food never appears on the snake body.
+- Sound Effects
+  - Eating food plays a short upward beep.
+  - Game over plays a short descending 8-bit jingle (659Hz, 523Hz, 440Hz, 349Hz).
 
 ## Notes
 
