@@ -4,12 +4,18 @@ import {
   nextState,
   togglePause,
 } from "./gameLogic.js";
+import {
+  createTwoPlayerState,
+  nextTwoPlayerState,
+} from "./gameLogic2p.js";
 
 const TICK_MS = 130;
 const LEADERBOARD_KEY = "snake_leaderboard_v1";
 const LEADERBOARD_MAX = 10;
 const boardEl = document.querySelector("#board");
 const scoreEl = document.querySelector("#score");
+const score1El = document.querySelector("#score1");
+const score2El = document.querySelector("#score2");
 const statusEl = document.querySelector("#status");
 const pauseBtn = document.querySelector("#pauseBtn");
 const restartBtn = document.querySelector("#restartBtn");
@@ -17,9 +23,19 @@ const leaderboardListEl = document.querySelector("#leaderboardList");
 const initialsPromptEl = document.querySelector("#initialsPrompt");
 const initialsInputEl = document.querySelector("#initialsInput");
 const submitInitialsBtn = document.querySelector("#submitInitialsBtn");
+const score1pEl = document.querySelector(".score-1p");
+const score2pP1El = document.querySelector(".score-2p-p1");
+const score2pP2El = document.querySelector(".score-2p-p2");
+const winnerBannerEl = document.querySelector("#winnerBanner");
+const leaderboardSectionEl = document.querySelector(".leaderboard");
+const helpTextEl = document.querySelector("#helpText");
+const modeRadios = document.querySelectorAll("input[name='mode']");
 
+let mode = "1p";
 let state = createInitialState();
 let requestedDirection = state.direction;
+let requestedDirection1 = null;
+let requestedDirection2 = null;
 let audioCtx;
 let pendingScore = null;
 
@@ -191,6 +207,24 @@ function showInitialsPrompt(score, leaderboardEntries) {
 
 let leaderboard = loadLeaderboard();
 
+function applyModeUI() {
+  if (mode === "1p") {
+    score1pEl.classList.remove("hidden");
+    score2pP1El.classList.add("hidden");
+    score2pP2El.classList.add("hidden");
+    winnerBannerEl.classList.add("hidden");
+    leaderboardSectionEl.classList.remove("hidden");
+    helpTextEl.textContent = "Keyboard: Arrow keys or WASD. Pause: P. Restart: R.";
+  } else {
+    score1pEl.classList.add("hidden");
+    score2pP1El.classList.remove("hidden");
+    score2pP2El.classList.remove("hidden");
+    winnerBannerEl.classList.add("hidden");
+    leaderboardSectionEl.classList.add("hidden");
+    helpTextEl.textContent = "P1: WASD  |  P2: Arrow keys  |  Pause: P  |  Restart: R";
+  }
+}
+
 const directionByKey = {
   ArrowUp: DIRECTIONS.up,
   ArrowDown: DIRECTIONS.down,
@@ -214,13 +248,26 @@ function cellClass(x, y) {
   return "cell";
 }
 
+function cellClass2p(x, y, s) {
+  const isSnake1 = s.snake1.some((part) => part.x === x && part.y === y);
+  const isSnake2 = s.snake2.some((part) => part.x === x && part.y === y);
+  const isFood = s.food && s.food.x === x && s.food.y === y;
+  if (isSnake1) return "cell snake";
+  if (isSnake2) return "cell snake2";
+  if (isFood) return "cell food";
+  return "cell";
+}
+
 function renderBoard() {
-  const totalCells = state.rows * state.cols;
+  const rows = state.rows;
+  const cols = state.cols;
+  const totalCells = rows * cols;
   const cells = new Array(totalCells);
   let idx = 0;
-  for (let y = 0; y < state.rows; y += 1) {
-    for (let x = 0; x < state.cols; x += 1) {
-      cells[idx] = `<div class="${cellClass(x, y)}"></div>`;
+  for (let y = 0; y < rows; y += 1) {
+    for (let x = 0; x < cols; x += 1) {
+      const cls = mode === "2p" ? cellClass2p(x, y, state) : cellClass(x, y);
+      cells[idx] = `<div class="${cls}"></div>`;
       idx += 1;
     }
   }
@@ -228,13 +275,34 @@ function renderBoard() {
 }
 
 function renderHud() {
-  scoreEl.textContent = String(state.score);
-  if (state.gameOver) {
-    statusEl.textContent = "Game Over";
-  } else if (state.paused) {
-    statusEl.textContent = "Paused";
+  if (mode === "1p") {
+    scoreEl.textContent = String(state.score);
+    if (state.gameOver) {
+      statusEl.textContent = "Game Over";
+    } else if (state.paused) {
+      statusEl.textContent = "Paused";
+    } else {
+      statusEl.textContent = "Running";
+    }
   } else {
-    statusEl.textContent = "Running";
+    score1El.textContent = String(state.score1);
+    score2El.textContent = String(state.score2);
+    if (state.gameOver) {
+      statusEl.textContent = "Game Over";
+      if (state.winner === "draw") {
+        winnerBannerEl.textContent = "Draw!";
+      } else if (state.winner === 1) {
+        winnerBannerEl.textContent = "Player 1 Wins!";
+      } else {
+        winnerBannerEl.textContent = "Player 2 Wins!";
+      }
+      winnerBannerEl.classList.remove("hidden");
+    } else if (state.paused) {
+      statusEl.textContent = "Paused";
+    } else {
+      statusEl.textContent = "Running";
+      winnerBannerEl.classList.add("hidden");
+    }
   }
   pauseBtn.textContent = state.paused ? "Resume" : "Pause";
 }
@@ -246,21 +314,37 @@ function render() {
 
 function restart() {
   hideInitialsPrompt();
-  state = createInitialState();
-  requestedDirection = state.direction;
+  if (mode === "1p") {
+    state = createInitialState();
+    requestedDirection = state.direction;
+  } else {
+    state = createTwoPlayerState();
+    requestedDirection1 = null;
+    requestedDirection2 = null;
+    winnerBannerEl.classList.add("hidden");
+  }
   render();
 }
 
 function tick() {
   const prevState = state;
-  state = nextState(state, requestedDirection);
-  // Sound triggers: food eaten (score increases) and game-over transition.
-  if (state.score > prevState.score) {
-    playTone({ frequencyStart: 540, frequencyEnd: 820, duration: 0.08, type: "square" });
-  }
-  if (!prevState.gameOver && state.gameOver) {
-    playGameOverTune();
-    showInitialsPrompt(state.score, leaderboard);
+  if (mode === "1p") {
+    state = nextState(state, requestedDirection);
+    if (state.score > prevState.score) {
+      playTone({ frequencyStart: 540, frequencyEnd: 820, duration: 0.08, type: "square" });
+    }
+    if (!prevState.gameOver && state.gameOver) {
+      playGameOverTune();
+      showInitialsPrompt(state.score, leaderboard);
+    }
+  } else {
+    state = nextTwoPlayerState(state, requestedDirection1, requestedDirection2);
+    if (state.score1 > prevState.score1 || state.score2 > prevState.score2) {
+      playTone({ frequencyStart: 540, frequencyEnd: 820, duration: 0.08, type: "square" });
+    }
+    if (!prevState.gameOver && state.gameOver) {
+      playGameOverTune();
+    }
   }
   render();
 }
@@ -276,17 +360,46 @@ document.addEventListener("keydown", (event) => {
     return;
   }
 
-  const dir = directionByKey[event.key];
-  if (dir) {
-    requestedDirection = dir;
+  if (mode === "1p") {
+    const dir = directionByKey[event.key];
+    if (dir) {
+      requestedDirection = dir;
+    }
+  } else {
+    // P1: WASD
+    const wasdMap = {
+      w: DIRECTIONS.up,
+      a: DIRECTIONS.left,
+      s: DIRECTIONS.down,
+      d: DIRECTIONS.right,
+      W: DIRECTIONS.up,
+      A: DIRECTIONS.left,
+      S: DIRECTIONS.down,
+      D: DIRECTIONS.right,
+    };
+    // P2: Arrow keys
+    const arrowMap = {
+      ArrowUp: DIRECTIONS.up,
+      ArrowDown: DIRECTIONS.down,
+      ArrowLeft: DIRECTIONS.left,
+      ArrowRight: DIRECTIONS.right,
+    };
+    if (wasdMap[event.key]) {
+      requestedDirection1 = wasdMap[event.key];
+    } else if (arrowMap[event.key]) {
+      requestedDirection2 = arrowMap[event.key];
+    }
   }
 });
 
 document.querySelectorAll("[data-dir]").forEach((btn) => {
   btn.addEventListener("click", () => {
     const dir = DIRECTIONS[btn.dataset.dir];
-    if (dir) {
+    if (!dir) return;
+    if (mode === "1p") {
       requestedDirection = dir;
+    } else {
+      requestedDirection1 = dir;
     }
   });
 });
@@ -311,7 +424,16 @@ initialsInputEl.addEventListener("keydown", (event) => {
   }
 });
 
+modeRadios.forEach((r) => {
+  r.addEventListener("change", () => {
+    mode = r.value;
+    applyModeUI();
+    restart();
+  });
+});
+
 renderLeaderboard(leaderboard);
 hideInitialsPrompt();
+applyModeUI();
 render();
 setInterval(tick, TICK_MS);

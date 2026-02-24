@@ -11,14 +11,22 @@
       <header class="hud">
         <h1>Snake</h1>
         <div class="hud-meta">
-          <span>Score: <strong id="score">0</strong></span>
+          <span class="score-1p">Score: <strong id="score">0</strong></span>
+          <span class="score-2p-p1 hidden">P1: <strong id="score1">0</strong></span>
+          <span class="score-2p-p2 hidden">P2: <strong id="score2">0</strong></span>
           <span id="status">Running</span>
         </div>
       </header>
 
       <section id="board" class="board" aria-label="Snake game board"></section>
 
+      <div id="winnerBanner" class="winner-banner hidden" aria-live="assertive"></div>
+
       <section class="controls" aria-label="Game controls">
+        <div class="mode-toggle" role="group" aria-label="Game mode">
+          <label><input type="radio" name="mode" value="1p" checked> 1 Player</label>
+          <label><input type="radio" name="mode" value="2p"> 2 Players</label>
+        </div>
         <button id="pauseBtn" type="button">Pause</button>
         <button id="restartBtn" type="button">Restart</button>
       </section>
@@ -42,7 +50,7 @@
         <button data-dir="down" aria-label="Move down" type="button">↓</button>
       </section>
 
-      <p class="help">Keyboard: Arrow keys or WASD. Pause: P. Restart: R.</p>
+      <p class="help" id="helpText">Keyboard: Arrow keys or WASD. Pause: P. Restart: R.</p>
     </main>
 
     <script type="module" src="./src/app.js"></script>
